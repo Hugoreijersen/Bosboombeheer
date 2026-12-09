@@ -70,6 +70,9 @@ this prototype. Don't copy code or decisions between them unless Hugo asks.
 
 - **Huisaccount:** one shared login not tied to a person, for the kiosk (`profiles.huis`); its comments are by "Huis".
 - **Thuis:** one tree per housemate; tap the whole tile to toggle home/away; editable away label.
+- **Yuzu** (Eik's partner): yuzu fruits hang in the Eik tree, one look per season. Tap the tree itself to toggle Yuzu;
+  the rest of the tile toggles Eik. When she's home the name reads "Eik + Yuzu" (Yuzu in gold). Stored in the
+  `partners` collection (only `is_home` may change), so it syncs live.
 - **Eten:** per person per day blank / Eet mee / Kookt / **Anders** (word "Anders", not "Niet"); cooking implies
   eating; several cooks allowed; guests as a number; deadline 17:00; day notes as `Naam: tekst`. The cook enters
   the grocery cost, which becomes an expense in DeeldeDuit.

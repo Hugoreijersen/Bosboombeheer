@@ -4,6 +4,8 @@
 async function persistHome(name){
   await db.update("residents",{id:nameToId(name)},{is_home:state.home[name],away_label:state.home[name]?"":(state.away[name]||"")}).catch(showError);
 }
+// Partners (Yuzu): alleen thuis/weg, los van de bewoner.
+async function persistPartner(pt){ await db.update("partners",{id:pt.id},{is_home:pt.is_home}).catch(showError); }
 async function persistAway(name,label){ await db.update("residents",{id:nameToId(name)},{away_label:label}).catch(showError); }
 
 // --- eten, schoonmaak, lijsten ---
@@ -34,9 +36,12 @@ async function persistQuoteDel(id){ if(id) await db.remove("quotes",{id}).catch(
 
 // --- alles inladen ---
 function applyResidents(rows){ rows.forEach(r=>{const nm=idToName(r.id);state.home[nm]=r.is_home;state.away[nm]=r.away_label||"";}); }
+function applyPartners(rows){ state.partners=rows.map(r=>({id:r.id,name:r.name,resident:r.resident_id,fruit:r.fruit,is_home:!!r.is_home})); }
+const loadPartners=()=>db.list("partners",{order:"name"}).catch(e=>{console.warn("partners",e);return [];});
 async function loadAll(){
-  const [res,meals,notes,ch,clog,sh,rec,q]=await Promise.all([
+  const [res,pts,meals,notes,ch,clog,sh,rec,q]=await Promise.all([
     db.list("residents",{order:"sort"}),
+    loadPartners(),
     db.list("meals"),
     db.list("day_notes",{order:"created_at"}),
     db.list("chores",{order:"sort"}),
@@ -46,7 +51,7 @@ async function loadAll(){
     db.list("quotes",{order:"created_at",desc:true}),
     ...modules.map(m=>m.load().catch(e=>console.warn(m.name,e))),
   ]);
-  applyResidents(res);
+  applyResidents(res); applyPartners(pts);
   state.weeks={};
   const place=(dstr)=>{const d=fromInput(dstr);const td=Math.round((d-SUN0)/DAY);const off=Math.floor(td/7);return {wk:W(off),di:td-off*7};};
   meals.forEach(m=>{const{wk,di}=place(m.day);if(di<0||di>6)return;wk.status[idToName(m.resident_id)][di]=m.status||"";wk.guests[idToName(m.resident_id)][di]=m.guests||0;});
@@ -70,10 +75,12 @@ let syncTimer=null;
 function syncFromDb(){ clearTimeout(syncTimer); syncTimer=setTimeout(async()=>{ if(typing()) return syncFromDb(); await loadAll(); renderAll(); },300); }
 async function reloadResidents(){
   if(typing() && document.activeElement.classList.contains("away")) return;
-  applyResidents(await db.list("residents",{order:"sort"})); renderTrees();
+  const [res,pts]=await Promise.all([db.list("residents",{order:"sort"}),loadPartners()]);
+  applyResidents(res); applyPartners(pts); renderTrees();
 }
 function subscribeLive(){
   db.subscribe("residents",reloadResidents);
+  db.subscribe("partners",reloadResidents);
   const tables=new Set(["meals","day_notes","chores","chore_log","shopping","recipes","quotes"]);
   modules.forEach(m=>(m.tables||[]).forEach(t=>tables.add(t)));
   tables.forEach(t=>db.subscribe(t,syncFromDb));
