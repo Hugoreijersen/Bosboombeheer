@@ -18,6 +18,53 @@ function tree(kind,c,season){
   } else { content = `${trunk}${canopy}`; }
   return `<svg width="58" height="68" viewBox="0 0 64 76" aria-hidden="true">${content}</svg>`;}
 
+
+// --- Vruchten in de boom: een partner (Yuzu in de Eik) met een eigen thuis/weg ---
+// Tik op de boom zelf = de partner wisselt; de rest van de tegel wisselt de bewoner.
+// De vruchten staan in een eigen laag, zodat ze niet mee vergrijzen als de bewoner weg is.
+// Waar ze hangen (viewBox 64x76): in de kruin, of in de winter aan de kale takken [x, y, steeltje].
+const FRUIT_SPOTS={
+  eik:{blad:[[17,40,0],[47,38,0],[33,27,0]],kaal:[[12,31,3],[52,31,3],[42,25,3]]},
+  iep:{blad:[[18,28,0],[46,28,0],[32,20,0]],kaal:[[16,21,3],[48,21,3],[22,29,3]]},
+  berk:{blad:[[22,30,0],[42,30,0],[32,14,0]],kaal:[[25,21,3],[39,21,3],[24,23,3]]},
+};
+// Per seizoen: lente klein met bloesem, zomer citroengeel, herfst rijp goud (en eentje gevallen), winter met een sneeuwkapje.
+const YUZU_SEASON={
+  lente:{r:4.4,g:["#fdf9c4","#eee75a","#c9c21c"],edge:"#b5ae16"},
+  zomer:{r:5.6,g:["#fff6b0","#ffd83a","#e2a307"],edge:"#cf9405"},
+  herfst:{r:5.8,g:["#ffe9a0","#ffc21a","#e08a00"],edge:"#c97a00"},
+  winter:{r:4.6,g:["#fff6b0","#ffd83a","#e2a307"],edge:"#cf9405"},
+};
+const YUZU_GREY={g:["#f1eee6","#d6d0c3","#b9b2a3"],edge:"#a9a293"};
+let fruitUid=0;
+function yuzuFruit(x,y,r,on,season,stem){
+  const id="yz"+(fruitUid++), c=on?YUZU_SEASON[season]:YUZU_GREY;
+  // hobbelige schil: een cirkel met een kleine golf erin
+  let d="";for(let i=0;i<=36;i++){const a=i/36*Math.PI*2,rr=r*(1+0.035*Math.sin(a*9)+0.025*Math.sin(a*5+1));d+=(i?"L":"M")+(x+rr*Math.cos(a)).toFixed(2)+" "+(y+rr*0.94*Math.sin(a)).toFixed(2);}
+  const leaf=on?"#6fae55":"#bdb6a7";
+  return `<defs><radialGradient id="${id}" cx="36%" cy="32%" r="72%"><stop offset="0" stop-color="${c.g[0]}"/><stop offset=".55" stop-color="${c.g[1]}"/><stop offset="1" stop-color="${c.g[2]}"/></radialGradient></defs>`
+    +(stem?`<path d="M${x} ${y-r*.9} L${x} ${y-r*.9-stem}" stroke="var(--bark)" stroke-width="${(r*.18).toFixed(2)}" stroke-linecap="round"/>`:"")
+    +`<path d="${d}Z" fill="url(#${id})" stroke="${c.edge}" stroke-width="${(r*.07).toFixed(2)}"/>`
+    +`<ellipse cx="${x-r*.35}" cy="${y-r*.35}" rx="${r*.32}" ry="${r*.2}" fill="#fff" opacity="${on?.75:.5}" transform="rotate(-30 ${x-r*.35} ${y-r*.35})"/>`
+    +`<path d="M${x} ${y-r*.85} C${x+r*.3} ${y-r*1.45},${x+r*.95} ${y-r*1.45},${x+r*1.15} ${y-r*1.15} C${x+r*.75} ${y-r*.8},${x+r*.3} ${y-r*.75},${x} ${y-r*.85}Z" fill="${leaf}"/>`
+    +(season==="winter"?`<ellipse cx="${x-r*.2}" cy="${y-r*.82}" rx="${r*.55}" ry="${r*.22}" fill="#fff"/>`:"");
+}
+const sparkle=(x,y,s)=>`<path d="M${x} ${y-s}Q${x} ${y} ${x+s} ${y}Q${x} ${y} ${x} ${y+s}Q${x} ${y} ${x-s} ${y}Q${x} ${y} ${x} ${y-s}Z" fill="#fff" stroke="#f2c21b" stroke-width=".5"/>`;
+const blossom=(x,y)=>`<g transform="translate(${x} ${y})">${[0,72,144,216,288].map(a=>`<ellipse cx="0" cy="-1.6" rx="1.1" ry="1.6" fill="#fffdf5" stroke="#eadfc4" stroke-width=".3" transform="rotate(${a})"/>`).join("")}<circle r=".8" fill="#f2c21b"/></g>`;
+function fruitLayer(kind,season,on){
+  const spots=(FRUIT_SPOTS[kind]||FRUIT_SPOTS.eik)[season==="winter"?"kaal":"blad"], r=YUZU_SEASON[season].r;
+  let out=spots.map(([x,y,st])=>yuzuFruit(x,y,r,on,season,st)).join("");
+  if(on){
+    const [a,,c]=spots;
+    out+=sparkle(c[0]+7,c[1]-5,2.4)+sparkle(a[0]-5,a[1]-6,1.8);
+    if(season==="lente") out+=blossom(a[0]+7,a[1]-1)+blossom(spots[1][0]-7,spots[1][1]-2);
+    if(season==="herfst") out+=yuzuFruit(45,71,3.4,true,"herfst",0);
+  }
+  return `<svg class="fruit-svg" width="58" height="68" viewBox="0 0 64 76" aria-hidden="true">${out}</svg>`;
+}
+const partnerOf=p=>(state.partners||[]).find(x=>x.resident===nameToId(p.name));
+function togglePartner(pt){ pt.is_home=!pt.is_home; renderTrees(); persistPartner(pt); }
+
 const treesEl=document.getElementById("trees");
 const mandarinKey="bosboom-mandarijn-home";
 function getMandarinHome(){
@@ -41,7 +88,14 @@ function renderTrees(){
   treesEl.innerHTML="";
   people.forEach(p=>{const card=document.createElement("div");card.className="tree-card";card.dataset.home=String(state.home[p.name]);
     card.setAttribute("role","button");card.tabIndex=0;card.setAttribute("aria-pressed",String(state.home[p.name]));
-    card.innerHTML=`${tree(p.tree,p.color,season)}<span class="tree-name">${p.name}</span>`;
+    const pt=partnerOf(p);
+    if(pt){
+      card.innerHTML=`<div class="tree-art" role="button" tabindex="0" aria-pressed="${pt.is_home}" aria-label="${esc(pt.name)} is ${pt.is_home?"thuis":"weg"}; tik op de boom om te wisselen">${tree(p.tree,p.color,season)}<div class="fruit-layer">${fruitLayer(p.tree,season,pt.is_home)}</div></div>`
+        +`<span class="tree-name">${p.name}${pt.is_home?`<span class="partner-name"><span class="plus"> + </span><span class="partner-gold">${esc(pt.name)}</span></span>`:""}</span>`;
+      const art=card.querySelector(".tree-art");
+      art.addEventListener("click",e=>{e.stopPropagation();togglePartner(pt);});
+      art.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();togglePartner(pt);}});
+    } else card.innerHTML=`${tree(p.tree,p.color,season)}<span class="tree-name">${p.name}</span>`;
     card.addEventListener("click",()=>toggleHome(p.name));
     card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();toggleHome(p.name);}});
     if(state.home[p.name]){const pill=document.createElement("span");pill.className="status-pill";pill.textContent="thuis";card.appendChild(pill);}

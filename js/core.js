@@ -27,6 +27,7 @@ function blankWeek(){const mk=()=>({Iep:Array(7).fill(""),Berk:Array(7).fill("")
 const state={
   home:{Iep:true,Berk:true,Eik:true,Mandarijn:false},
   away:{Iep:"",Berk:"",Eik:"",Mandarijn:""},
+  partners:[],   // vruchten in een boom met een eigen thuis/weg (Yuzu in de Eik)
   weeks:{},
   chores:[],
   shopping:[],
