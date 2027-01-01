@@ -114,6 +114,15 @@ try {
   ok("bewoners", (await iep.list("residents", { order: "sort" })).map((r) => [r.id, r.is_home]), [["iep", true], ["berk", false], ["eik", true]]);
   await iep.update("residents", { id: "berk" }, { is_home: true, away_label: "" });
   ok("thuis/weg", (await berk.list("residents", { where: { id: "berk" } }))[0].is_home, true);
+  // ---------- partners: Yuzu in de Eik, eigen thuis/weg ----------
+  ok("partners", (await iep.list("partners")).map((x) => [x.id, x.name, x.resident_id, x.fruit, x.is_home]), [["yuzu", "Yuzu", "eik", "yuzu", false]]);
+  ok("niet ingelogd: geen partners", (await anon.list("partners")).length, 0);
+  await berk.update("partners", { id: "yuzu" }, { is_home: true });
+  ok("yuzu thuis", (await iep.list("partners"))[0].is_home, true);
+  ok("eik blijft los van yuzu", (await iep.list("residents", { where: { id: "eik" } }))[0].is_home, true);
+  ok("partner hernoemen mag niet", await code(iep.update("partners", { id: "yuzu" }, { name: "Citroen" })), "niet_gevonden");
+  ok("partner verhuizen mag niet", await code(iep.update("partners", { id: "yuzu" }, { resident_id: "iep" })), "niet_gevonden");
+  ok("partner toevoegen mag niet", await code(iep.insert("partners", { id: "kiwi", name: "Kiwi", resident_id: "iep" })), "geen_toegang");
   await iep.upsert("meals", { day: "2026-11-05", resident_id: "iep", status: "kookt", guests: 1 }, ["day", "resident_id"]);
   await iep.upsert("meals", { day: "2026-11-05", resident_id: "iep", status: "eet", guests: 2 }, ["day", "resident_id"]);
   const meals = await berk.list("meals", { where: { day: { gte: "2026-11-01", lte: "2026-11-30" } } });
